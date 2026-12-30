@@ -38,7 +38,7 @@ package.json          peer 逐条枚举（见 §5），dsh.bundle 声明
 | 2 | 工具 schema 显式 `additionalProperties`，输出根节点无 `required` | DSL 强制，违者启动失败 |
 | 3 | 零运行时依赖 | 插件跑在用户进程里，加依赖＝加供应链风险 |
 | 4 | 只读：无写文件、无网络、无子进程 | 决定它能否被默认安装 |
-| 5 | 条目的返回形状固定 `{id, kind, title, desc, tags, category, where, install?}` | index.js、测试、文档都依赖它 |
+| 5 | 条目的返回形状固定 `{id, kind, title, desc, tags, category, where, install?, overrideKey?, overrideState?}`（只增不删） | index.js、测试、文档都依赖它 |
 | 6 | 不自动安装 | 安装＝执行第三方代码，必须人工确认 |
 
 ## 3. 宿主契约
@@ -180,9 +180,16 @@ node --test          # 全部（Node 22+ 自动发现 *.test.mjs）
 
 - ❌ 在 `apply()` 顶层做 I/O 或可能抛异常的事（启动期只做注册）
 - ❌ 给工具加"顺手帮你安装"的选项
-- ❌ 把目录缓存写到磁盘（违反只读）
+- ❌ 把目录缓存写到磁盘（违反只读；仅约束插件本体，WorkBuddy 技能侧 CLI 的缓存由 CLI 自行管理）
 - ❌ 用 `eval` / 动态 `require` / 编码过的 payload（会被安全扫描判为混淆）
 - ❌ 在描述里堆关键词（会让打分失真，也让用户看不懂）
+
+## 9.1 0.1.3 引擎变更与防错要点
+
+- `catalogSignature()` 只扫采集根两层 + settings.json 的 mtime，签名变了 CLI 自动重建；新增技能目录或改动 SKILL.md 都会触发。
+- `expandTerms()` 双向扩词 + 中文 3-gram + 英文 5 字符前缀；`scoreItem()` 权重不变，保证既有测试与排序稳定。
+- `route()` 的模糊兜底**只在精确结果为空时启用**，避免污染正常查询。
+- WorkBuddy 侧 `scripts/attention.mjs` 的硬约束：只写 `name-only`、绝不写 `off`、白名单保护、用户手动 override 不碰、文件锁 + 原子替换 + 前置备份、SessionEnd 还原、hook fail-open。Windows 上动态 `import()` 必须用 `pathToFileURL()`，否则 ESM loader 报 `protocol 'c:'`。
 
 ## 10. 交接检查清单
 
