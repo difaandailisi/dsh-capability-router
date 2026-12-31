@@ -186,10 +186,24 @@ node --test          # 全部（Node 22+ 自动发现 *.test.mjs）
 
 ## 9.1 0.1.3 引擎变更与防错要点
 
-- `catalogSignature()` 只扫采集根两层 + settings.json 的 mtime，签名变了 CLI 自动重建；新增技能目录或改动 SKILL.md 都会触发。
+- `catalogSignature()` 是**白名单签名**：只覆盖「目录真正读了什么」——技能目录名 + `SKILL.md` 的 mtime/size、插件 `package.json` 及其依赖 `package.json`、MCP 配置与设置锚点的 mtime；**绝不递归技能内部子目录**（`state/`、日志、`node_modules/`、`.git/` 每轮都会改写，算进签名会让缓存自失效、每轮全量重建，冷启动必撞宿主 hook 5s 超时）。回归断言在 `test/catalog.test.mjs` 末条；WorkBuddy 侧 `scripts/test-hook-guard.mjs` 另有真实技能树探针。
 - `expandTerms()` 双向扩词 + 中文 3-gram + 英文 5 字符前缀；`scoreItem()` 权重不变，保证既有测试与排序稳定。
 - `route()` 的模糊兜底**只在精确结果为空时启用**，避免污染正常查询。
-- WorkBuddy 侧 `scripts/attention.mjs` 的硬约束：只写 `name-only`、绝不写 `off`、白名单保护、用户手动 override 不碰、文件锁 + 原子替换 + 前置备份、SessionEnd 还原、hook fail-open。Windows 上动态 `import()` 必须用 `pathToFileURL()`，否则 ESM loader 报 `protocol 'c:'`。
+- WorkBuddy 侧 `scripts/attention.mjs` 的硬约束：普通降级最低 `name-only`；`off` 是长期关闭基线，仅高置信唤醒临时改 `on` 并按 `orig` 回退 `off`；白名单保护、用户手动 override 不碰、文件锁 + 原子替换 + 前置备份、SessionEnd 还原、hook fail-open。Windows 上动态 `import()` 必须用 `pathToFileURL()`，否则 ESM loader 报 `protocol 'c:'`。
+
+## 9.2 评分结构与会话否决的防错要点
+
+- `expandTermWeights()` 区分「显式词 / 词典扩词」：显式专名（软件、格式、协议）2.5 分权重、普通显式词 1、高频泛词 0.7、词典扩词 0.35。根因是旧版泛词「建模→model/3d/blender」在名称里 +6，压过只活在描述里的 `Fusion 360` +2。
+- `AMBIGUOUS_SPECIFIC`（`fusion`/`fusio`）要求目标文本同时含 `360`/`autodesk` 才按专名计分，挡住「多图融合」误召回。
+- `scoreItem()` 不传第三参时保持原始等权行为；`route()` 上限由 20 放宽到 60，否则否定句 `limit: 40` 会被静默截断、漏抑制同主题技能。
+- 会话级 `suppress` 只存于 `state/sessions/<id>.json`：否定句优先于召回/唤醒并立即回退已打开的键；高置信肯定句或显式 `/skill` 可只解禁命中的键；`SessionEnd` 随账本清除。显式 `/skill` 正则用 `(?<!<)\/([a-zA-Z0-9_-]+)`，避免把 XML 闭合标签 `</xxx>` 误当点名。
+- `CONTEXT_AMBIGUOUS_SPECIFIC`（`360`）要求**查询与目标文本同时**满足 `CONTEXT_FOR_360`（含 fusion/autodesk/cad/stl/iges/dwg/建模）才按专名计分。根因：「360 搜索」品牌与 Fusion 360 撞词，导致 `multi-source-search` 仅凭一个 360 霸榜并压过 `cad-assistant`。
+- 9.3 混合检索与会话覆盖（Unreleased）：
+  - `route()` 默认保持旧等权打分；只有 `options.hybrid` 为真才走 `hybridRoute()`。这是向后兼容插件本体与既有测试的硬约束。
+  - `buildScoreIndex()` / `bm25ScoreItem()` / `vectorScoreItem()` / `rrfFuse()` 全是纯函数、零依赖、不触网；BM25 取 `agent-skills` 的 `K1=1.5, B=0.75` 与字段权重，RRF 取 `tool-compass` 的融合思路，**词法权重 2、向量/语义权重 1**，避免泛语义相似推翻显式专名。
+  - 语义向量（Ollama）适配器**只能放在 WorkBuddy 侧 `session-hook.mjs`**，绝不进 `lib/catalog.js`；默认关闭（`CAP_ROUTER_OLLAMA=1` 才启用），超时 1.5s、失败 fail-open。
+  - `attention.mjs` 的 Per-Session Override 三态 `inherit/on/off` 统一了原 `suppress`：`suppress` 保留为 `off` 的兼容视图；`on` 不受 `MAX_WAKE` 限制、不参与衰减；`SessionEnd` 按 `orig` 还原并删账本。
+  - 新增评分规则时必须同时补 `test/catalog.test.mjs` 的专名/泛词/上下文断言，避免回退到「泛词霸榜」。
 
 ## 10. 交接检查清单
 

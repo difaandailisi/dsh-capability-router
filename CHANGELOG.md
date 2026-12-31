@@ -2,6 +2,22 @@
 
 本文件记录所有值得用户注意的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 变更
+
+- `expandTermWeights()` + `scoreItem(item, terms, { weights })`：显式专名（Fusion 360、STL、IGES、DWG 等）强权重 2.5，高频泛词（建模、文件、load）0.7，词典扩词 0.35；消除「泛 3D 建模压过具体软件名」的倒挂。
+- `AMBIGUOUS_SPECIFIC`：`fusion`/`fusio` 仅在目标同时含 `360`/`autodesk` 时按专名计分，避免「多图融合」误召回。
+- `CONTEXT_AMBIGUOUS_SPECIFIC`（`360`）：仅当查询与目标文本同时含 CAD/建模上下文时按专名计分，消除「360 搜索」与「Fusion 360」撞词倒挂。
+- `route()` 结果上限由 20 放宽到 60；`scoreItem()` 不传权重时保持原等权行为（向后兼容）。
+- `catalogSignature()` 改为**白名单签名**：只取技能目录名 + `SKILL.md` 的 mtime/size、插件 `package.json` 及其依赖 `package.json`、MCP 配置与设置锚点的 mtime，不再两层递归技能内部子目录。修复技能自带 `state/`（锁/账本/日志）每轮改写导致签名自失效 → 每轮全量重建 300KB 目录（~2s）→ 叠加遍历（~1.2s）撞宿主 hook 5s 超时的问题；签名 stat 次数由 ~2200 降到 ~1/技能，parts 排序消除 readdir 顺序抖动。
+
+### 新增（混合检索）
+
+- `hybridRoute()` / `route(..., { hybrid: true })`：BM25 词法（IDF + 长度归一，K1=1.5 / B=0.75，参考 `gravion-ux/agent-skills`）+ 零依赖 TF-IDF 向量余弦（参考 `zhuang-HE/skill-semantic-router`）+ 加权 RRF 与 exact-name boost（参考 `mcp-tool-shop-org/tool-compass`），输出 `confidence`、`channels`、`bm25`、`cosine`、`rrf`。词法通道权重 2、向量/外部语义通道权重 1，专名证据优先。
+- `buildScoreIndex()` / `bm25ScoreItem()` / `vectorScoreItem()` / `rrfFuse()` / `tokenizeDocument()` 纯函数导出；插件本体仍零依赖、不触网。
+- WorkBuddy 侧 `session-hook.mjs` 增加可选 Ollama 语义通道（`CAP_ROUTER_OLLAMA=1`，默认关闭、超时 fail-open）与 Per-Session Override 三态（自然语言 / CLI：`inherit | on | off`），统一原 `suppress`。
+
 ## [0.1.3] - 2026-12-30
 
 ### 新增
