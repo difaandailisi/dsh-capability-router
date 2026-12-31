@@ -11,6 +11,7 @@
 - `CONTEXT_AMBIGUOUS_SPECIFIC`（`360`）：仅当查询与目标文本同时含 CAD/建模上下文时按专名计分，消除「360 搜索」与「Fusion 360」撞词倒挂。
 - `route()` 结果上限由 20 放宽到 60；`scoreItem()` 不传权重时保持原等权行为（向后兼容）。
 - `catalogSignature()` 改为**白名单签名**：只取技能目录名 + `SKILL.md` 的 mtime/size、插件 `package.json` 及其依赖 `package.json`、MCP 配置与设置锚点的 mtime，不再两层递归技能内部子目录。修复技能自带 `state/`（锁/账本/日志）每轮改写导致签名自失效 → 每轮全量重建 300KB 目录（~2s）→ 叠加遍历（~1.2s）撞宿主 hook 5s 超时的问题；签名 stat 次数由 ~2200 降到 ~1/技能，parts 排序消除 readdir 顺序抖动。
+- `resolveRoots()` 改为**懒解析**：`config.skillRoots` / `profileDirs` / `mcpFiles` 任一已给出时不再爬目录树。WorkBuddy 侧 hook 用带 mtime 旁观者校验的 `state/roots-cache.json` 复用采集根清单，热路径每轮从 ~1800 次目录读取降到 ~200 次 stat，并保留 15 分钟兜底重爬。
 
 ### 新增（混合检索）
 

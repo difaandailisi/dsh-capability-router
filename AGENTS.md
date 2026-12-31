@@ -186,6 +186,7 @@ node --test          # 全部（Node 22+ 自动发现 *.test.mjs）
 
 ## 9.1 0.1.3 引擎变更与防错要点
 
+- `resolveRoots()` 是懒解析：`config.skillRoots/profileDirs/mcpFiles` 已给出时跳过目录树爬取（插件缓存可达 ~1800 目录，每轮重爬会随磁盘/杀软抖动吃满 hook 预算）。热路径预算的回归断言在 WorkBuddy 侧 `scripts/test-hook-guard.mjs`（`state/` 签名稳定 + 采集根清单缓存复用/失配重爬）。
 - `catalogSignature()` 是**白名单签名**：只覆盖「目录真正读了什么」——技能目录名 + `SKILL.md` 的 mtime/size、插件 `package.json` 及其依赖 `package.json`、MCP 配置与设置锚点的 mtime；**绝不递归技能内部子目录**（`state/`、日志、`node_modules/`、`.git/` 每轮都会改写，算进签名会让缓存自失效、每轮全量重建，冷启动必撞宿主 hook 5s 超时）。回归断言在 `test/catalog.test.mjs` 末条；WorkBuddy 侧 `scripts/test-hook-guard.mjs` 另有真实技能树探针。
 - `expandTerms()` 双向扩词 + 中文 3-gram + 英文 5 字符前缀；`scoreItem()` 权重不变，保证既有测试与排序稳定。
 - `route()` 的模糊兜底**只在精确结果为空时启用**，避免污染正常查询。
