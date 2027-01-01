@@ -38,7 +38,7 @@ package.json          peer 逐条枚举（见 §5），dsh.bundle 声明
 | 2 | 工具 schema 显式 `additionalProperties`，输出根节点无 `required` | DSL 强制，违者启动失败 |
 | 3 | 零运行时依赖 | 插件跑在用户进程里，加依赖＝加供应链风险 |
 | 4 | 只读：无写文件、无网络、无子进程 | 决定它能否被默认安装 |
-| 5 | 条目的返回形状固定 `{id, kind, title, desc, tags, category, where, install?, overrideKey?, overrideState?}`（只增不删） | index.js、测试、文档都依赖它 |
+| 5 | 条目的返回形状固定 `{id, kind, title, desc, tags, category, where, install?, overrideKey?, overrideState?, available?, disabled?}`（只增不删）；`available` 统一表示当前可得性：MCP 看宿主 `mcp.json` 的 `disabled` 标记，其余看 `overrideState !== 'off'` | index.js、测试、文档都依赖它 |
 | 6 | 不自动安装 | 安装＝执行第三方代码，必须人工确认 |
 
 ## 3. 宿主契约

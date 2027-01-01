@@ -200,3 +200,21 @@ test('catalogSignature 不被技能内部可变目录扰动，但对技能增改
 
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test('buildCatalog 反映宿主的 MCP disabled 状态：关闭的条目 available=false', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-disabled-'));
+  const mcpFile = path.join(tmp, 'mcp.json');
+  const anchor = path.join(tmp, 'anchor.json');
+  fs.writeFileSync(anchor, '{"skillOverrides":{}}\n');
+  fs.writeFileSync(mcpFile, JSON.stringify({ mcpServers: {
+    tuya: { command: 'npx', args: ['tuya'], disabled: true },
+    everything: { command: 'npx', args: ['everything'] },
+  } }));
+  const catalog = buildCatalog({ skillRoots: [], profileDirs: [], mcpFiles: [mcpFile], workbuddySettings: anchor });
+  const by = Object.fromEntries(catalog.items.filter((i) => i.kind === 'mcp').map((i) => [i.id, i]));
+  assert.equal(by.tuya.disabled, true);
+  assert.equal(by.tuya.available, false, '宿主连接器里关闭的 MCP 必须标为不可用');
+  assert.equal(by.everything.disabled, false);
+  assert.equal(by.everything.available, true);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
